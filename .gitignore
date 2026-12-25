@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Rust & Go (eBPF sensors)
+sensors/*/target/
+sensors/*/bin/
+*.o
+*.so
+
+# Protobuf generated code artifacts (if built locally)
+*.pb.go
+
+# Node / SOC Dashboard
+node_modules/
+dashboard/dist/
+dashboard/.next/
+*.tsbuildinfo
+
+# Local Infra Volumes & State
+infra/volumes/
+redpanda-data/
+neo4j-data/
+minio-data/
+ollama-models/
+
+# Datasets & Model Weights
+datasets/raw/
+datasets/processed/
+*.csv
+*.parquet
+*.pcap
+*.pcapng
+services/analytics/artifacts/*.onnx
+services/analytics/artifacts/*.pt
+services/analytics/artifacts/*.lgb
+services/analytics/artifacts/*.ubj
+
+# Cryptographic Keys, Secrets & Live Evidence Vault
+vault_data/
+*.key
+*.pem
+*.p12
+*.der
+.env
+.env.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
