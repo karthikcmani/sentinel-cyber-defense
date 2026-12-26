@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package sentinel.telemetry.v1;
+
+// Hybrid Logical Clock (HLC) causal timestamp paired with kernel boot identity.
+message HlcTimestamp {
+  // Physical wall-clock time in nanoseconds (NTS / RFC 8915 synchronized).
+  int64 physical_time_ns = 1;
+  // Monotonic logical counter breaking ties within the same physical nanosecond.
+  uint32 logical_counter = 2;
+  // Host kernel boot UUID (/proc/sys/kernel/random/boot_id or Windows equivalent).
+  string boot_id = 3;
+  // Canonical host identifier used for Redpanda partitioning and entity resolution.
+  string host_uuid = 4;
+}
+
+// Canonical OCSF v1.3+ event classes supported across SENTINEL tiers.
+enum OcsfClass {
+  OCSF_CLASS_UNSPECIFIED = 0;
+  FILE_ACTIVITY = 1001;
+  PROCESS_ACTIVITY = 1007;
+  DETECTION_FINDING = 2004;
+  AUTHENTICATION = 3002;
+  NETWORK_ACTIVITY = 4001;
+}
+
+// Normalized OCSF severity levels.
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  INFORMATIONAL = 1;
+  LOW = 2;
+  MEDIUM = 3;
+  HIGH = 4;
+  CRITICAL = 5;
+}
+
+// Process and user principal identity for W3C-PROV entity resolution.
+message Actor {
+  string user_name = 1;
+  string principal_id = 2;
+  string process_guid = 3;
+  uint32 pid = 4;
+  string process_name = 5;
+  string command_line = 6;
+}
+
+// Network socket endpoint with optional JA4/JA4+ encrypted-traffic fingerprint.
+message NetworkEndpoint {
+  string ip = 1;
+  uint32 port = 2;
+  string ja4_fingerprint = 3;
+}
+
+// Canonical normalized telemetry envelope ingested across Tier 1 -> Tier 4.
+message SentinelEvent {
+  string event_id = 1;
+  OcsfClass ocsf_class = 2;
+  Severity severity = 3;
+  HlcTimestamp hlc = 4;
+  uint64 monotonic_raw_ns = 5;
+  Actor actor = 6;
+  NetworkEndpoint src_endpoint = 7;
+  NetworkEndpoint dst_endpoint = 8;
+  string file_path = 9;
+  string sha256_payload_hash = 10;
+  map<string, string> attributes = 11;
+}
