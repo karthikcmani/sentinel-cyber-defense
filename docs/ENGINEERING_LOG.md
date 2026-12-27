@@ -26,3 +26,10 @@ Audited `Abstract & Synopsis/Synopsis/Synopsis_Sentinel.pdf` against 2026–2027
 
 ### 3. Next Engineering Milestone
 - Execute **Phase 0**: initialize Python/Node workspaces, canonical **Protobuf OCSF v1.3+** + HLC contracts (`schemas/proto/`), and `infra/docker-compose.yml` (`Redpanda`, `Neo4j`, `MinIO WORM`, `OPA`, `SoftHSMv2`, `Ollama`).
+
+---
+
+## 2026-12-26 — Phase 0 Baseline & Tier 1 HLC Event Aligner
+- Committed Phase 0 core contracts (`schemas/proto/sentinel_event.proto`, `services/common/hlc.py`, `services/common/event.py`, and `infra/docker-compose.yml`).
+- Implemented `services/ingestion/aligner.py` (`HlcEventAligner` and `sort_events_causally`) with idempotent `event_id` deduplication and HLC watermark flushing.
+- **Verification:** `pytest` passed **13/13** tests; `ruff check .` passed with zero issues.
