@@ -30,9 +30,9 @@ def _build_live_detector() -> tuple[BehavioralAnomalyDetector, InductiveConforma
     """Fit a baseline detector and conformal calibrator over normal host windows."""
     benign_baseline = [
         BehavioralFeatureVector(
-            event_count=float(15 + (i % 20)),
-            unique_dst_ip_count=float(4 + (i % 8)),
-            unique_dst_port_count=float(2 + (i % 3)),
+            event_count=float(10 + (i % 40)),
+            unique_dst_ip_count=float(4 + (i % 15)),
+            unique_dst_port_count=float(2 + (i % 12)),
             non_standard_port_ratio=0.0,
             mean_severity=1.0,
             max_severity=1.0,

@@ -28,6 +28,7 @@ LEAKAGE_COLUMNS = frozenset(
 )
 
 _STANDARD_PORTS = frozenset({0, 53, 80, 443, 5173, 8000})
+_LOCAL_LOOPBACK_IPS = frozenset({"", "0.0.0.0", "127.0.0.1", "::", "::1", "*"})
 
 FEATURE_NAMES: tuple[str, ...] = (
     "event_count",
@@ -131,7 +132,8 @@ class SlidingWindowFeatureExtractor:
                 if ev.dst_endpoint.ip:
                     dst_ips.add(ev.dst_endpoint.ip)
                 dst_ports.add(ev.dst_endpoint.port)
-                if ev.dst_endpoint.port not in _STANDARD_PORTS:
+                is_external = ev.dst_endpoint.ip not in _LOCAL_LOOPBACK_IPS
+                if is_external and ev.dst_endpoint.port not in _STANDARD_PORTS:
                     non_std_ports += 1
             if ev.attributes.get("doh_detected") == "true":
                 doh_hits += 1
