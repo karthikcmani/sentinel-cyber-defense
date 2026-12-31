@@ -50,6 +50,9 @@ def test_demo_http_server_health_and_live_telemetry_endpoints() -> None:
             live = json.loads(resp.read().decode("utf-8"))
             assert "host" in live
             assert isinstance(live["events"], list)
+            assert "analytics" in live
+            assert "conformal_p_value" in live["analytics"]
+            assert "anomaly_score" in live["analytics"]
     finally:
         server.shutdown()
         server.server_close()

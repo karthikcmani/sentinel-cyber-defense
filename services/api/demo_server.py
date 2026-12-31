@@ -10,6 +10,9 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from services.analytics.conformal import InductiveConformalCalibrator
+from services.analytics.detector import BehavioralAnomalyDetector
+from services.analytics.features import BehavioralFeatureVector, SlidingWindowFeatureExtractor
 from services.common.event import (
     Actor,
     NetworkEndpoint,
@@ -18,8 +21,35 @@ from services.common.event import (
     Severity,
 )
 from services.common.hlc import HlcClock
+from services.ingestion.pipeline import IngestionPipeline
 
 _COMMON_SAFE_PORTS = {53, 80, 443, 5173, 8000}
+
+
+def _build_live_detector() -> tuple[BehavioralAnomalyDetector, InductiveConformalCalibrator]:
+    """Fit a baseline detector and conformal calibrator over normal host windows."""
+    benign_baseline = [
+        BehavioralFeatureVector(
+            event_count=float(15 + (i % 20)),
+            unique_dst_ip_count=float(4 + (i % 8)),
+            unique_dst_port_count=float(2 + (i % 3)),
+            non_standard_port_ratio=0.0,
+            mean_severity=1.0,
+            max_severity=1.0,
+            doh_hit_count=0.0,
+            ioc_hit_count=0.0,
+            beacon_hit_count=0.0,
+            cmd_shannon_entropy=0.0,
+        )
+        for i in range(25)
+    ]
+    detector = BehavioralAnomalyDetector()
+    detector.fit(benign_baseline)
+    calibrator = InductiveConformalCalibrator([detector.score(v).score for v in benign_baseline])
+    return detector, calibrator
+
+
+_LIVE_DETECTOR, _LIVE_CALIBRATOR = _build_live_detector()
 
 
 def _split_host_port(endpoint: str) -> tuple[str, int]:
@@ -115,13 +145,44 @@ def collect_live_windows_telemetry(limit: int = 50) -> dict[str, Any]:
         check=False,
     )
     pid_map = parse_tasklist_csv(tasklist_proc.stdout)
-    events = parse_netstat_output(netstat_proc.stdout, pid_map, host_name, limit=limit)
+    raw_events = parse_netstat_output(netstat_proc.stdout, pid_map, host_name, limit=limit)
+
+    pipeline = IngestionPipeline()
+    for ev in raw_events:
+        pipeline.submit(ev)
+    events = pipeline.flush()
+
+    extractor = SlidingWindowFeatureExtractor()
+    latest_vec: BehavioralFeatureVector | None = None
+    for ev in events:
+        latest_vec = extractor.update(ev)
+
+    if latest_vec is not None:
+        assessment = _LIVE_DETECTOR.score(latest_vec)
+        decision = _LIVE_CALIBRATOR.evaluate(assessment.score, alpha=0.05)
+        analytics = {
+            "anomaly_score": round(assessment.score, 4),
+            "conformal_p_value": round(decision.p_value, 4),
+            "is_anomalous": decision.is_anomaly,
+            "top_contributors": [
+                {"feature": name, "z_score": val} for name, val in assessment.top_contributors
+            ],
+        }
+    else:
+        analytics = {
+            "anomaly_score": 0.0,
+            "conformal_p_value": 1.0,
+            "is_anomalous": False,
+            "top_contributors": [],
+        }
+
     flagged = [e for e in events if e.severity >= Severity.MEDIUM]
 
     return {
         "host": host_name,
         "total_captured": len(events),
         "flagged_count": len(flagged),
+        "analytics": analytics,
         "events": [e.to_dict() for e in events],
     }
 

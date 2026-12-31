@@ -33,3 +33,11 @@ Audited `Abstract & Synopsis/Synopsis/Synopsis_Sentinel.pdf` against 2026–2027
 - Committed Phase 0 core contracts (`schemas/proto/sentinel_event.proto`, `services/common/hlc.py`, `services/common/event.py`, and `infra/docker-compose.yml`).
 - Implemented `services/ingestion/aligner.py` (`HlcEventAligner` and `sort_events_causally`) with idempotent `event_id` deduplication and HLC watermark flushing.
 - **Verification:** `pytest` passed **13/13** tests; `ruff check .` passed with zero issues.
+
+---
+
+## 2027-01-02 — Tier 1 Ingestion Pipeline & Tier 2 Conformal Analytics (~30% Milestone)
+- Completed **Tier 1** (`services/ingestion/`): `network_ja4.py` (FoxIO JA4 TLS fingerprinting, DoH detection, C2 beaconing CV), `enricher.py` (asset criticality & IoC matching), and `pipeline.py` (`IngestionPipeline`).
+- Built **Tier 2** (`services/analytics/`): `features.py` (leakage-audited sliding-window behavioral features + Shannon entropy), `conformal.py` (finite-sample Inductive Conformal Prediction + PSI drift monitor), and `detector.py` (behavioral z-score scorer with exact per-feature attributions).
+- Wired the live Tier 1 -> Tier 2 pipeline into `services/api/demo_server.py` and `dashboard/src/App.tsx`.
+- **Verification:** `pytest` passed **26/26** tests; `ruff check .` passed with zero issues; `npm run build` (`tsc --noEmit && vite build`) succeeded.

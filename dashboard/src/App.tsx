@@ -24,10 +24,18 @@ interface LiveEvent {
   attributes?: Record<string, string>;
 }
 
+interface AnalyticsSummary {
+  anomaly_score: number;
+  conformal_p_value: number;
+  is_anomalous: boolean;
+  top_contributors: { feature: string; z_score: number }[];
+}
+
 interface LiveTelemetryResult {
   host: string;
   total_captured: number;
   flagged_count: number;
+  analytics: AnalyticsSummary;
   events: LiveEvent[];
 }
 
@@ -355,7 +363,62 @@ export default function App() {
           )}
 
           {liveResult && (
-            <div style={{ overflowX: 'auto', marginTop: '12px' }}>
+            <div style={{ display: 'grid', gap: '16px', marginTop: '12px' }}>
+              <div
+                style={{
+                  ...styles.kpiCard,
+                  borderColor: liveResult.analytics.is_anomalous
+                    ? 'rgba(251, 191, 36, 0.5)'
+                    : '#1e293b',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    alignItems: 'center',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#38bdf8', fontWeight: 700 }}>
+                      TIER 2 BEHAVIORAL &amp; CONFORMAL SCORING (LIVE)
+                    </div>
+                    <div style={{ fontSize: '15px', fontWeight: 700, marginTop: '4px' }}>
+                      Status:{' '}
+                      <span
+                        style={{
+                          color: liveResult.analytics.is_anomalous ? '#fbbf24' : '#34d399',
+                        }}
+                      >
+                        {liveResult.analytics.is_anomalous
+                          ? 'Anomalous Window (p <= 0.05)'
+                          : 'Normal Baseline'}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '16px', fontSize: '13px' }}>
+                    <span>
+                      Z-Score: <strong>{liveResult.analytics.anomaly_score}</strong>
+                    </span>
+                    <span>
+                      Conformal p-value: <strong>{liveResult.analytics.conformal_p_value}</strong>
+                    </span>
+                  </div>
+                </div>
+                {liveResult.analytics.top_contributors.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                    {liveResult.analytics.top_contributors.map((c) => (
+                      <span key={c.feature} style={styles.pill}>
+                        {c.feature}: +{c.z_score}σ
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #1e293b' }}>
@@ -395,6 +458,7 @@ export default function App() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </section>
