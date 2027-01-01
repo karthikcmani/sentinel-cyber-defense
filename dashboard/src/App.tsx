@@ -449,10 +449,23 @@ export default function App() {
                         style={{
                           padding: '8px',
                           fontWeight: 600,
-                          color: evt.severity >= 3 ? '#fbbf24' : '#34d399',
+                          color:
+                            evt.severity >= 5
+                              ? '#f87171'
+                              : evt.severity >= 4
+                                ? '#fb923c'
+                                : evt.severity >= 3
+                                  ? '#fbbf24'
+                                  : '#34d399',
                         }}
                       >
-                        {evt.severity >= 3 ? 'MEDIUM' : 'INFO'}
+                        {evt.severity >= 5
+                          ? 'CRITICAL'
+                          : evt.severity >= 4
+                            ? 'HIGH'
+                            : evt.severity >= 3
+                              ? 'MEDIUM'
+                              : 'INFO'}
                       </td>
                     </tr>
                   ))}

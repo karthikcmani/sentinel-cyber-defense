@@ -112,6 +112,7 @@ def detect_beaconing_periodicity(
     timestamps_ns: Sequence[int],
     *,
     max_cv: float = 0.15,
+    min_interval_ns: int = 1_000_000_000,
 ) -> tuple[bool, float]:
     """Return (is_periodic, coefficient_of_variation) from sorted event timestamps."""
     if len(timestamps_ns) < 4:
@@ -120,7 +121,7 @@ def detect_beaconing_periodicity(
     ordered = sorted(timestamps_ns)
     deltas = [ordered[i] - ordered[i - 1] for i in range(1, len(ordered))]
     mean = sum(deltas) / len(deltas)
-    if mean <= 0:
+    if mean < min_interval_ns:
         return (False, 1.0)
 
     variance = sum((d - mean) ** 2 for d in deltas) / len(deltas)
