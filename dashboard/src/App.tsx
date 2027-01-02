@@ -296,7 +296,9 @@ export default function App() {
           <div style={styles.kpiCard}>
             <div style={{ fontSize: '12px', color: '#94a3b8' }}>Connections / Processes</div>
             <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '6px', color: '#38bdf8' }}>
-              {liveResult ? `${liveResult.total_captured} / ${liveResult.processes_scanned}` : '—'}
+              {liveResult
+                ? `${liveResult.total_captured ?? 0} / ${liveResult.processes_scanned ?? 0}`
+                : '—'}
             </div>
           </div>
           <div style={styles.kpiCard}>
@@ -433,7 +435,7 @@ export default function App() {
                     color: activeTab === 'processes' ? '#38bdf8' : '#cbd5e1',
                   }}
                 >
-                  Process Lineage &amp; MITRE EDR ({liveResult.process_events.length})
+                  Process Lineage &amp; MITRE EDR ({(liveResult.process_events ?? []).length})
                 </button>
                 <button
                   type="button"
@@ -444,7 +446,7 @@ export default function App() {
                     color: activeTab === 'network' ? '#38bdf8' : '#cbd5e1',
                   }}
                 >
-                  Network Sockets ({liveResult.events.length})
+                  Network Sockets ({(liveResult.events ?? []).length})
                 </button>
               </div>
 
@@ -467,7 +469,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {liveResult.process_events.map((evt) => (
+                      {(liveResult.process_events ?? []).map((evt) => (
                         <tr key={evt.event_id} style={{ borderBottom: '1px solid #0f172a' }}>
                           <td style={{ padding: '8px', color: '#f8fafc', fontWeight: 600 }}>
                             {evt.actor?.process_name ?? 'unknown'} ({evt.actor?.pid ?? 0})
@@ -540,7 +542,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {liveResult.events.map((evt) => (
+                      {(liveResult.events ?? []).map((evt) => (
                         <tr key={evt.event_id} style={{ borderBottom: '1px solid #0f172a' }}>
                           <td style={{ padding: '8px', color: '#f8fafc', fontWeight: 600 }}>
                             {evt.actor?.process_name ?? 'unknown'} ({evt.actor?.pid ?? 0})
