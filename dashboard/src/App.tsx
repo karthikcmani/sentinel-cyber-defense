@@ -12,6 +12,7 @@ interface LiveEvent {
   actor?: {
     pid?: number;
     process_name?: string;
+    command_line?: string;
   } | null;
   src_endpoint?: {
     ip?: string;
@@ -21,6 +22,7 @@ interface LiveEvent {
     ip?: string;
     port?: number;
   } | null;
+  file_path?: string;
   attributes?: Record<string, string>;
 }
 
@@ -34,9 +36,11 @@ interface AnalyticsSummary {
 interface LiveTelemetryResult {
   host: string;
   total_captured: number;
+  processes_scanned: number;
   flagged_count: number;
   analytics: AnalyticsSummary;
   events: LiveEvent[];
+  process_events: LiveEvent[];
 }
 
 const styles: Record<string, CSSProperties> = {
@@ -158,6 +162,7 @@ export default function App() {
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveResult, setLiveResult] = useState<LiveTelemetryResult | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'processes' | 'network'>('processes');
   const [backendStatus, setBackendStatus] = useState<{ online: boolean; host: string }>({
     online: false,
     host: 'Connecting...',
@@ -289,9 +294,9 @@ export default function App() {
             </div>
           </div>
           <div style={styles.kpiCard}>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Connections Captured</div>
+            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Connections / Processes</div>
             <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '6px', color: '#38bdf8' }}>
-              {liveResult ? liveResult.total_captured : '—'}
+              {liveResult ? `${liveResult.total_captured} / ${liveResult.processes_scanned}` : '—'}
             </div>
           </div>
           <div style={styles.kpiCard}>
@@ -418,60 +423,166 @@ export default function App() {
                 )}
               </div>
 
-              <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #1e293b' }}>
-                    <th style={{ padding: '8px' }}>Process (PID)</th>
-                    <th style={{ padding: '8px' }}>Proto / State</th>
-                    <th style={{ padding: '8px' }}>Local → Remote</th>
-                    <th style={{ padding: '8px' }}>HLC (lc)</th>
-                    <th style={{ padding: '8px' }}>Severity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {liveResult.events.map((evt) => (
-                    <tr key={evt.event_id} style={{ borderBottom: '1px solid #0f172a' }}>
-                      <td style={{ padding: '8px', color: '#f8fafc', fontWeight: 600 }}>
-                        {evt.actor?.process_name ?? 'unknown'} ({evt.actor?.pid ?? 0})
-                      </td>
-                      <td style={{ padding: '8px', color: '#cbd5e1' }}>
-                        {evt.attributes?.protocol} • {evt.attributes?.state}
-                      </td>
-                      <td style={{ padding: '8px', color: '#94a3b8' }}>
-                        {evt.src_endpoint?.ip}:{evt.src_endpoint?.port} → {evt.dst_endpoint?.ip}:
-                        {evt.dst_endpoint?.port}
-                      </td>
-                      <td style={{ padding: '8px', color: '#38bdf8' }}>
-                        lc={evt.hlc.logical_counter}
-                      </td>
-                      <td
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('processes')}
+                  style={{
+                    ...styles.ghostBtn,
+                    borderColor: activeTab === 'processes' ? '#38bdf8' : '#334155',
+                    color: activeTab === 'processes' ? '#38bdf8' : '#cbd5e1',
+                  }}
+                >
+                  Process Lineage &amp; MITRE EDR ({liveResult.process_events.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('network')}
+                  style={{
+                    ...styles.ghostBtn,
+                    borderColor: activeTab === 'network' ? '#38bdf8' : '#334155',
+                    color: activeTab === 'network' ? '#38bdf8' : '#cbd5e1',
+                  }}
+                >
+                  Network Sockets ({liveResult.events.length})
+                </button>
+              </div>
+
+              {activeTab === 'processes' ? (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr
                         style={{
-                          padding: '8px',
-                          fontWeight: 600,
-                          color:
-                            evt.severity >= 5
-                              ? '#f87171'
-                              : evt.severity >= 4
-                                ? '#fb923c'
-                                : evt.severity >= 3
-                                  ? '#fbbf24'
-                                  : '#34d399',
+                          textAlign: 'left',
+                          color: '#94a3b8',
+                          borderBottom: '1px solid #1e293b',
                         }}
                       >
-                        {evt.severity >= 5
-                          ? 'CRITICAL'
-                          : evt.severity >= 4
-                            ? 'HIGH'
-                            : evt.severity >= 3
-                              ? 'MEDIUM'
-                              : 'INFO'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
+                        <th style={{ padding: '8px' }}>Process (PID)</th>
+                        <th style={{ padding: '8px' }}>Parent</th>
+                        <th style={{ padding: '8px' }}>Command Line / Path</th>
+                        <th style={{ padding: '8px' }}>MITRE / EDR</th>
+                        <th style={{ padding: '8px' }}>Severity</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {liveResult.process_events.map((evt) => (
+                        <tr key={evt.event_id} style={{ borderBottom: '1px solid #0f172a' }}>
+                          <td style={{ padding: '8px', color: '#f8fafc', fontWeight: 600 }}>
+                            {evt.actor?.process_name ?? 'unknown'} ({evt.actor?.pid ?? 0})
+                          </td>
+                          <td style={{ padding: '8px', color: '#cbd5e1' }}>
+                            {evt.attributes?.parent_name ?? '—'}
+                          </td>
+                          <td
+                            style={{
+                              padding: '8px',
+                              color: '#94a3b8',
+                              maxWidth: '380px',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                            title={evt.actor?.command_line ?? ''}
+                          >
+                            {evt.actor?.command_line || evt.file_path || '—'}
+                          </td>
+                          <td style={{ padding: '8px', color: '#38bdf8' }}>
+                            {evt.attributes?.mitre_techniques ||
+                              (evt.attributes?.has_external_socket === 'true'
+                                ? 'External Socket'
+                                : '—')}
+                          </td>
+                          <td
+                            style={{
+                              padding: '8px',
+                              fontWeight: 600,
+                              color:
+                                evt.severity >= 5
+                                  ? '#f87171'
+                                  : evt.severity >= 4
+                                    ? '#fb923c'
+                                    : evt.severity >= 3
+                                      ? '#fbbf24'
+                                      : '#34d399',
+                            }}
+                          >
+                            {evt.severity >= 5
+                              ? 'CRITICAL'
+                              : evt.severity >= 4
+                                ? 'HIGH'
+                                : evt.severity >= 3
+                                  ? 'MEDIUM'
+                                  : 'INFO'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr
+                        style={{
+                          textAlign: 'left',
+                          color: '#94a3b8',
+                          borderBottom: '1px solid #1e293b',
+                        }}
+                      >
+                        <th style={{ padding: '8px' }}>Process (PID)</th>
+                        <th style={{ padding: '8px' }}>Proto / State</th>
+                        <th style={{ padding: '8px' }}>Local → Remote</th>
+                        <th style={{ padding: '8px' }}>HLC (lc)</th>
+                        <th style={{ padding: '8px' }}>Severity</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {liveResult.events.map((evt) => (
+                        <tr key={evt.event_id} style={{ borderBottom: '1px solid #0f172a' }}>
+                          <td style={{ padding: '8px', color: '#f8fafc', fontWeight: 600 }}>
+                            {evt.actor?.process_name ?? 'unknown'} ({evt.actor?.pid ?? 0})
+                          </td>
+                          <td style={{ padding: '8px', color: '#cbd5e1' }}>
+                            {evt.attributes?.protocol} • {evt.attributes?.state}
+                          </td>
+                          <td style={{ padding: '8px', color: '#94a3b8' }}>
+                            {evt.src_endpoint?.ip}:{evt.src_endpoint?.port} → {evt.dst_endpoint?.ip}
+                            :{evt.dst_endpoint?.port}
+                          </td>
+                          <td style={{ padding: '8px', color: '#38bdf8' }}>
+                            lc={evt.hlc.logical_counter}
+                          </td>
+                          <td
+                            style={{
+                              padding: '8px',
+                              fontWeight: 600,
+                              color:
+                                evt.severity >= 5
+                                  ? '#f87171'
+                                  : evt.severity >= 4
+                                    ? '#fb923c'
+                                    : evt.severity >= 3
+                                      ? '#fbbf24'
+                                      : '#34d399',
+                            }}
+                          >
+                            {evt.severity >= 5
+                              ? 'CRITICAL'
+                              : evt.severity >= 4
+                                ? 'HIGH'
+                                : evt.severity >= 3
+                                  ? 'MEDIUM'
+                                  : 'INFO'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </section>

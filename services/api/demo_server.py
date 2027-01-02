@@ -22,6 +22,7 @@ from services.common.event import (
 )
 from services.common.hlc import HlcClock
 from services.ingestion.pipeline import IngestionPipeline
+from services.ingestion.windows_edr import build_process_events, collect_live_windows_processes
 
 _COMMON_SAFE_PORTS = {53, 80, 443, 5173, 8000}
 
@@ -145,16 +146,32 @@ def collect_live_windows_telemetry(limit: int = 50) -> dict[str, Any]:
         check=False,
     )
     pid_map = parse_tasklist_csv(tasklist_proc.stdout)
-    raw_events = parse_netstat_output(netstat_proc.stdout, pid_map, host_name, limit=limit)
+    raw_net_events = parse_netstat_output(netstat_proc.stdout, pid_map, host_name, limit=limit)
+
+    external_pids = {
+        ev.actor.pid
+        for ev in raw_net_events
+        if ev.actor is not None
+        and ev.dst_endpoint is not None
+        and ev.dst_endpoint.ip not in {"0.0.0.0", "127.0.0.1", "::", "::1", "*"}
+        and ev.attributes.get("state") == "ESTABLISHED"
+    }
+    raw_processes = collect_live_windows_processes()
+    proc_events = build_process_events(
+        raw_processes,
+        host_name,
+        external_pids=external_pids,
+        limit=30,
+    )
 
     pipeline = IngestionPipeline()
-    for ev in raw_events:
+    for ev in raw_net_events:
         pipeline.submit(ev)
     events = pipeline.flush()
 
     extractor = SlidingWindowFeatureExtractor()
     latest_vec: BehavioralFeatureVector | None = None
-    for ev in events:
+    for ev in events + proc_events:
         latest_vec = extractor.update(ev)
 
     if latest_vec is not None:
@@ -176,14 +193,16 @@ def collect_live_windows_telemetry(limit: int = 50) -> dict[str, Any]:
             "top_contributors": [],
         }
 
-    flagged = [e for e in events if e.severity >= Severity.MEDIUM]
+    flagged = [e for e in events + proc_events if e.severity >= Severity.MEDIUM]
 
     return {
         "host": host_name,
         "total_captured": len(events),
+        "processes_scanned": len(raw_processes),
         "flagged_count": len(flagged),
         "analytics": analytics,
         "events": [e.to_dict() for e in events],
+        "process_events": [e.to_dict() for e in proc_events],
     }
 
 
